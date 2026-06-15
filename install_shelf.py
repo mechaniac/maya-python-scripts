@@ -276,6 +276,7 @@ _BUTTONS = [
         'label': 'S2 Import',
         'image': 'charImporter.png',
         'modules': [
+            'maya_display',
             'ui_word_weighting',
             'source2_importer.kv3',
             'source2_importer.vrf',
@@ -289,6 +290,7 @@ _BUTTONS = [
         'label': 'Ctrl Rig',
         'image': 'AutoRig.png',
         'modules': [
+            'maya_display',
             'ui_word_weighting',
             'auto_control_rig.constants',
             'auto_control_rig.utils',
@@ -309,6 +311,7 @@ _BUTTONS = [
         'label': 'AnimGen',
         'image': 'AnimGenerator.png',
         'modules': [
+            'maya_display',
             'ui_word_weighting',
             'anim_gen_v2.core.patterns',
             'anim_gen_v2.core.channel',
@@ -331,6 +334,7 @@ _BUTTONS = [
         'label': 'Clip Set',
         'image': 'ClipSetter.png',
         'modules': [
+            'maya_display',
             'ui_word_weighting',
             'clip_setter.clips',
             'clip_setter.export',
@@ -341,7 +345,7 @@ _BUTTONS = [
     {
         'label': 'glTF\nI/O',
         'image': 'gltfImpExp.png',
-        'modules': ['ui_word_weighting'],
+        'modules': ['maya_display', 'ui_word_weighting'],
         'hard_reload': ['gltf_io'],
         'entry': 'gltf_io.show()',
     },

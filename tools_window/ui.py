@@ -1,5 +1,6 @@
 import maya.cmds as cmds
 import crash_logger
+import maya_display
 import ui_word_weighting
 from . import logic
 
@@ -649,6 +650,10 @@ def show_window():
         logic.toggle_display_affected,
         "scene",
     )
+    _button_row(scene, "scene", [
+        ("Center Current Window", logic.center_current_window_on_main_screen),
+        ("Center All Windows", logic.center_all_windows_on_main_screen),
+    ])
 
     naming = _section(main, "Naming", "naming")
     _label(naming, "Rename Selected Nodes", "naming")
@@ -884,4 +889,5 @@ def show_window():
 
     logic.refresh_chain_menu_from_ui()
     cmds.showWindow(win_id)
+    maya_display.center_window_on_main_screen(win_id)
     _finish_qt_styles_deferred(win_id)

@@ -1,5 +1,6 @@
 import maya.cmds as cmds
 import os
+import maya_display
 import ui_word_weighting
 
 from .constants import SLOT_DEFS
@@ -282,4 +283,5 @@ def show_window():
     cmds.setParent("..")
 
     cmds.showWindow(w)
+    maya_display.center_window_on_main_screen(w)
     ui_word_weighting.apply_deferred(w)

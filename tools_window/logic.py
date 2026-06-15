@@ -40,6 +40,28 @@ def ensure_display_affected(*args):
     maya_display.ensure_display_affected()
 
 
+def center_current_window_on_main_screen(*args):
+    """Center the active Maya window on the main screen."""
+    if not maya_display.center_current_window_on_main_screen():
+        cmds.warning("Could not find an active Maya window to center.")
+
+
+def center_visible_windows_on_main_screen(*args):
+    """Pull visible floating Maya windows back to the main screen."""
+    moved = maya_display.center_visible_windows_on_main_screen()
+    if not moved:
+        cmds.warning("No off-screen Maya windows found.")
+
+
+def center_all_windows_on_main_screen(*args):
+    """Center all visible floating Maya windows on the main screen."""
+    moved = maya_display.center_visible_windows_on_main_screen(
+        only_outside=False,
+    )
+    if not moved:
+        cmds.warning("No visible Maya windows found.")
+
+
 def prep_function(*args):
     cmds.delete(cmds.ls(type='constraint'))
     cmds.delete(cmds.ls(type='character'))
@@ -188,6 +210,7 @@ def open_spiral_window(*args):
 
     cmds.button(label="Create Spiral Curve", command=on_create_pressed)
     cmds.showWindow("spiralCurveWin")
+    maya_display.center_window_on_main_screen("spiralCurveWin")
 
 # === Circular Instancing / Copying ===
 def create_instance_circle(instances=8, radius=0.0):

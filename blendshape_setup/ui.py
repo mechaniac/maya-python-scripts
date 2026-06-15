@@ -96,7 +96,7 @@ _BIND_POSE_INDEX = -1
 _BUTTON_RELEASE_IDLE_STEPS = 4
 
 
-def show(move_to_primary=False):
+def show(move_to_primary=True):
     global _active_wire_test, _active_target_index, _target_switch_busy
     global _button_action_busy, _button_action_label
     global _button_action_auto_key_state, _lineup_active
@@ -1392,69 +1392,7 @@ def _move_window_to_primary_screen_deferred():
 
 
 def _move_window_to_primary_screen():
-    try:
-        from maya import OpenMayaUI as omui
-        try:
-            from PySide6 import QtWidgets, QtGui
-            from shiboken6 import wrapInstance
-        except ImportError:
-            from PySide2 import QtWidgets, QtGui
-            from shiboken2 import wrapInstance
-    except Exception:
-        return _move_window_with_cmds_fallback()
-
-    ptr = omui.MQtUtil.findWindow(WINDOW_NAME)
-    if ptr is None:
-        return _move_window_with_cmds_fallback()
-
-    widget = wrapInstance(int(ptr), QtWidgets.QWidget)
-    if widget is None:
-        return _move_window_with_cmds_fallback()
-
-    screen = None
-    try:
-        screen = QtGui.QGuiApplication.primaryScreen()
-    except Exception:
-        pass
-    if screen is None:
-        try:
-            app = QtWidgets.QApplication.instance()
-            screen = app.primaryScreen() if app else None
-        except Exception:
-            pass
-
-    if screen is None:
-        widget.move(80, 80)
-    else:
-        geometry = screen.availableGeometry()
-        margin = 32
-        width = max(widget.width(), DEFAULT_WIDTH)
-        height = max(widget.height(), 420)
-        max_width = max(DEFAULT_WIDTH, geometry.width() - (margin * 2))
-        max_height = max(300, geometry.height() - (margin * 2))
-        width = min(width, max_width)
-        height = min(height, max_height)
-        if widget.width() != width or widget.height() != height:
-            widget.resize(width, height)
-
-        x = geometry.x() + max(margin, int((geometry.width() - width) / 2))
-        y = geometry.y() + max(margin, int((geometry.height() - height) / 2))
-        widget.move(x, y)
-
-    widget.show()
-    widget.raise_()
-    widget.activateWindow()
-    return True
-
-
-def _move_window_with_cmds_fallback():
-    if not cmds.window(WINDOW_NAME, exists=True):
-        return False
-    try:
-        cmds.window(WINDOW_NAME, edit=True, topLeftCorner=(80, 80))
-        return True
-    except Exception:
-        return False
+    return maya_display.center_window_on_main_screen(WINDOW_NAME)
 
 
 def _kill_legacy_wrap_display_jobs():

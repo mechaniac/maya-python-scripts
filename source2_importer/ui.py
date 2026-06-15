@@ -2,6 +2,7 @@
 
 import os
 import maya.cmds as cmds
+import maya_display
 import ui_word_weighting
 
 from . import vrf as _vrf
@@ -74,6 +75,7 @@ def show():
     cmds.text("s2i_status", label="", align="left", wordWrap=True)
 
     cmds.showWindow(_WIN)
+    maya_display.center_window_on_main_screen(_WIN)
     ui_word_weighting.apply_deferred(_WIN)
 
 

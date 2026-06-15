@@ -10,6 +10,7 @@ import json
 import os
 
 import maya.cmds as cmds
+import maya_display
 import ui_word_weighting
 
 from ..core import engine, presets
@@ -157,6 +158,7 @@ class AnimGenWindow:
             attachNone=[(bottom, 'top')])
 
         cmds.showWindow(win)
+        maya_display.center_window_on_main_screen(WINDOW_NAME)
         ui_word_weighting.apply_deferred(WINDOW_NAME)
 
     # ──────────────────────────────────────────────
