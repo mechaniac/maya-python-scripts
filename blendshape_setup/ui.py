@@ -67,7 +67,7 @@ TOOLTIPS = {
     "all_off": "Set all generated target weights to 0, jump to the start frame, and keep the current selection.",
     "none": "Set all generated target weights to 0 and hide every generated key group.",
     "bind_pose": "Jump to the setup start frame and set every generated blendShape target to 0.",
-    "lineup": "Toggle inspection mode: show BindPose and all target groups, spread along the X axis, centered around the scene origin.",
+    "lineup": "Toggle inspection mode: show generated target groups only, spread along the X axis, centered around the scene origin.",
     "lineup_offset": "Distance in scene units between neighboring pose groups while lineup mode is active.",
     "key_groups": "Create or update a separate BlendshapeKeyGroups hierarchy with one visibility-keyed empty group per target button.",
     "bake": "Bake every blendshape state into its key group as a static mesh with no construction history. Source meshes are hidden so target buttons just toggle which baked set is shown.",
@@ -651,7 +651,9 @@ def _toggle_lineup(*_):
     _update_lineup_button_state()
     if _lineup_active:
         _set_status(
-            "Lineup mode: showing {0} pose group(s) along X.".format(count)
+            "Lineup mode: showing {0} target pose group(s) along X.".format(
+                count
+            )
         )
     else:
         _set_status("Lineup mode off; restored active pose visibility.")
@@ -667,7 +669,9 @@ def _lineup_offset_changed(*_):
         _set_status(str(exc), warning=True)
         cmds.warning(str(exc))
         return
-    _set_status("Updated lineup spacing for {0} pose group(s).".format(count))
+    _set_status(
+        "Updated lineup spacing for {0} target pose group(s).".format(count)
+    )
 
 
 def _lineup_offset_value():

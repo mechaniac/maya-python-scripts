@@ -627,8 +627,7 @@ def set_key_group_lineup(active, offset=DEFAULT_LINEUP_OFFSET,
         for root in roots:
             _write_key_group_lineup_root_state(root, True, offset)
             groups = _ordered_key_group_children(root)
-            total += len(groups)
-            _lineup_direct_key_groups(groups, offset)
+            total += _lineup_direct_key_groups(groups, offset)
         crash_logger.log_event(
             "key_group_lineup_end",
             action="key_group_lineup",
@@ -662,8 +661,7 @@ def update_key_group_lineup_offset(offset):
     for root in _key_group_roots():
         _write_key_group_lineup_root_state(root, True, offset)
         groups = _ordered_key_group_children(root)
-        _lineup_direct_key_groups(groups, float(offset))
-        total += len(groups)
+        total += _lineup_direct_key_groups(groups, float(offset))
     crash_logger.log_event(
         "key_group_lineup_offset",
         action="key_group_lineup",
@@ -2560,20 +2558,30 @@ def _write_key_group_lineup_root_state(root, active, offset):
 
 
 def _lineup_direct_key_groups(groups, offset):
-    count = len(groups)
-    if not count:
-        return
-
-    center = (count - 1) / 2.0
-    for index, group in enumerate(groups):
+    lineup_groups = []
+    for group in groups:
         label = _read_string_attr(group, KEY_GROUP_TARGET_ATTR) or \
             _short_name(group)
+        if label == KEY_GROUP_BIND_POSE:
+            _style_key_group_outliner_node(group, label, active=False)
+            _set_key_group_visibility(group, False)
+            _set_key_group_translate_x(group, 0.0)
+            continue
+        lineup_groups.append((group, label))
+
+    count = len(lineup_groups)
+    if not count:
+        return 0
+
+    center = (count - 1) / 2.0
+    for index, (group, label) in enumerate(lineup_groups):
         _style_key_group_outliner_node(group, label, active=True)
         _set_key_group_visibility(group, True)
         _set_key_group_translate_x(
             group,
             (index - center) * float(offset),
         )
+    return count
 
 
 def _reset_direct_key_group_lineup(groups):
@@ -2602,7 +2610,7 @@ def _set_key_group_translate_x(group, value):
 
 def _apply_key_group_lineup(root, groups, offset, store_original=True):
     del root, store_original
-    _lineup_direct_key_groups(groups, offset)
+    return _lineup_direct_key_groups(groups, offset)
 
 
 def _set_key_group_visibility(group, visible):
