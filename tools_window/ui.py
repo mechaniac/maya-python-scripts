@@ -696,6 +696,37 @@ def show_window():
         logic.clean_vertex_color_sets,
         "poly",
     )
+    combine_row = cmds.rowLayout(
+        parent=poly,
+        numberOfColumns=3,
+        adjustableColumn=3,
+        columnWidth3=(92, 64, 156),
+        columnAttach3=("both", "both", "both"),
+    )
+    _apply_bg(combine_row, AREAS["poly"]["panel"])
+    combine_label = cmds.text(
+        parent=combine_row,
+        label="Merge Dist",
+        align="left",
+    )
+    _remember_style(
+        combine_label,
+        fg=AREAS["poly"]["accent"],
+        padding="1px 2px",
+    )
+    _field(cmds.floatField(
+        "combineMergeThresholdField",
+        parent=combine_row,
+        value=logic.COMBINE_MERGE_DEFAULT_THRESHOLD,
+        precision=4,
+        minValue=0.0,
+    ), "poly")
+    _button(
+        combine_row,
+        "Combine + Merge",
+        logic.combine_and_merge_selected_from_ui,
+        "poly",
+    )
 
     uv = _section(main, "UV Edits", "uv")
     _button(

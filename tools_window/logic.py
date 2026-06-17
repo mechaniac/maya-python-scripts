@@ -10,6 +10,7 @@ _CHAIN_COUNT_UPDATE_PENDING = False
 _CHAIN_PENDING_COUNT = None
 _CHAIN_MENU_LABELS = {}
 _CHAIN_SYNCING = False
+COMBINE_MERGE_DEFAULT_THRESHOLD = 0.0100
 
 # === Plugin and node cleanup ===
 plugin_blacklist = [
@@ -773,6 +774,315 @@ def clean_poly_mesh_display(*args):
                 len(report["errors"])
             )
         )
+
+
+def combine_and_merge_selected_from_ui(*args):
+    threshold = COMBINE_MERGE_DEFAULT_THRESHOLD
+    if cmds.floatField("combineMergeThresholdField", exists=True):
+        threshold = cmds.floatField(
+            "combineMergeThresholdField",
+            query=True,
+            value=True,
+        )
+    combine_and_merge_selected(threshold)
+
+
+def combine_and_merge_selected(threshold=COMBINE_MERGE_DEFAULT_THRESHOLD,
+                               *args):
+    """Combine selected polygon meshes and merge result vertices."""
+    del args
+    try:
+        threshold = max(0.0, float(threshold))
+    except (TypeError, ValueError):
+        threshold = COMBINE_MERGE_DEFAULT_THRESHOLD
+
+    transforms = _selected_mesh_transforms(include_descendants=True)
+    if not transforms:
+        cmds.warning("No polygon mesh transforms found in selection.")
+        return None
+
+    first = transforms[0]
+    target_name = _short_node_name(first)
+    target_parent = _safe_restore_parent(first, transforms)
+    target_matrix = cmds.xform(first, query=True, worldSpace=True, matrix=True)
+    sibling_index = _sibling_index(first, target_parent)
+    original_selection = cmds.ls(selection=True, long=True, flatten=True) or []
+    result = None
+    before_vertices = 0
+    after_vertices = 0
+
+    cmds.undoInfo(openChunk=True, chunkName="CombineAndMergeSelected")
+    auto_key_state = _set_auto_key_state(False)
+    try:
+        if len(transforms) == 1:
+            result = first
+        else:
+            result = _combine_mesh_transforms(transforms, target_name)
+            result = _delete_sources_and_place_result(
+                result,
+                transforms,
+                target_name,
+                target_parent,
+                sibling_index,
+            )
+            _set_transform_matrix_preserving_mesh_world(result, target_matrix)
+
+        before_vertices = _mesh_vertex_count(result)
+        _merge_mesh_vertices(result, threshold)
+        result = _long_name(result) or result
+        after_vertices = _mesh_vertex_count(result)
+        cmds.select(result, replace=True)
+    except Exception:
+        try:
+            if original_selection:
+                cmds.select(original_selection, replace=True)
+        except Exception:
+            pass
+        raise
+    finally:
+        _set_auto_key_state(auto_key_state)
+        cmds.undoInfo(closeChunk=True)
+
+    print(
+        "Combine + Merge: {0} mesh transform(s) -> {1}; "
+        "vertices {2} -> {3}; threshold {4:.4f}".format(
+            len(transforms),
+            result,
+            before_vertices,
+            after_vertices,
+            threshold,
+        )
+    )
+    return result
+
+
+def _combine_mesh_transforms(transforms, target_name):
+    temp_name = "{0}_combineTmp".format(target_name)
+    result_nodes = cmds.polyUnite(
+        transforms,
+        constructionHistory=False,
+        mergeUVSets=1,
+        name=temp_name,
+    )
+    for node in result_nodes or []:
+        if cmds.objExists(node) and cmds.nodeType(node) == "transform":
+            return _long_name(node) or node
+    raise RuntimeError("Could not create combined mesh.")
+
+
+def _delete_sources_and_place_result(result, transforms, target_name,
+                                     target_parent, sibling_index):
+    result = _long_name(result) or result
+    for transform in transforms:
+        if not cmds.objExists(transform):
+            continue
+        if _same_node(transform, result):
+            continue
+        try:
+            cmds.delete(transform)
+        except Exception:
+            pass
+
+    result = _long_name(result) or result
+    if target_parent and cmds.objExists(target_parent):
+        try:
+            result = cmds.parent(result, target_parent, absolute=True)[0]
+        except Exception:
+            pass
+    else:
+        try:
+            result = cmds.parent(result, world=True, absolute=True)[0]
+        except Exception:
+            pass
+
+    result = _rename_transform(result, target_name)
+    _restore_sibling_index(result, sibling_index)
+    return _long_name(result) or result
+
+
+def _merge_mesh_vertices(transform, threshold):
+    vertices = cmds.ls("{0}.vtx[*]".format(transform), flatten=True) or []
+    if not vertices:
+        return
+    try:
+        cmds.polyMergeVertex(
+            vertices,
+            distance=float(threshold),
+            alwaysMergeTwoVertices=False,
+            constructionHistory=False,
+        )
+    except TypeError:
+        cmds.polyMergeVertex(vertices, d=float(threshold), am=False, ch=False)
+    try:
+        cmds.delete(transform, constructionHistory=True)
+    except Exception:
+        pass
+
+
+def _selected_mesh_transforms(include_descendants=False):
+    selection = cmds.ls(orderedSelection=True, long=True, flatten=True) or []
+    if not selection:
+        selection = cmds.ls(selection=True, long=True, flatten=True) or []
+
+    transforms = []
+    seen = set()
+
+    def add_transform(transform):
+        if not transform or not cmds.objExists(transform):
+            return
+        if cmds.nodeType(transform) != "transform":
+            return
+        if not _transform_has_mesh_shape(transform):
+            return
+        long_name = _long_name(transform) or transform
+        if long_name in seen:
+            return
+        seen.add(long_name)
+        transforms.append(long_name)
+
+    for item in selection:
+        node = item.split(".", 1)[0]
+        matches = cmds.ls(node, long=True) or [node]
+        for match in matches:
+            if not cmds.objExists(match):
+                continue
+            node_type = cmds.nodeType(match)
+            if node_type == "mesh":
+                parents = cmds.listRelatives(
+                    match,
+                    parent=True,
+                    fullPath=True,
+                ) or []
+                add_transform(parents[0] if parents else None)
+                continue
+            if node_type != "transform":
+                continue
+            add_transform(match)
+            if include_descendants:
+                for shape in cmds.listRelatives(
+                    match,
+                    allDescendents=True,
+                    fullPath=True,
+                    type="mesh",
+                ) or []:
+                    parents = cmds.listRelatives(
+                        shape,
+                        parent=True,
+                        fullPath=True,
+                    ) or []
+                    add_transform(parents[0] if parents else None)
+
+    return transforms
+
+
+def _transform_has_mesh_shape(transform):
+    for shape in cmds.listRelatives(
+        transform,
+        shapes=True,
+        fullPath=True,
+        type="mesh",
+    ) or []:
+        try:
+            if not cmds.getAttr(shape + ".intermediateObject"):
+                return True
+        except Exception:
+            return True
+    return False
+
+
+def _set_transform_matrix_preserving_mesh_world(transform, world_matrix):
+    vertices = cmds.ls("{0}.vtx[*]".format(transform), flatten=True) or []
+    positions = []
+    for vertex in vertices:
+        try:
+            positions.append(cmds.pointPosition(vertex, world=True))
+        except Exception:
+            positions.append(None)
+
+    cmds.xform(transform, worldSpace=True, matrix=world_matrix)
+
+    for vertex, position in zip(vertices, positions):
+        if position is None:
+            continue
+        try:
+            cmds.xform(vertex, worldSpace=True, translation=position)
+        except Exception:
+            pass
+
+
+def _safe_restore_parent(first, transforms):
+    parents = cmds.listRelatives(first, parent=True, fullPath=True) or []
+    if not parents:
+        return None
+    parent = parents[0]
+    for transform in transforms:
+        if _same_node(parent, transform):
+            return None
+        if parent.startswith(transform + "|"):
+            return None
+    return parent
+
+
+def _sibling_index(node, parent):
+    if parent and cmds.objExists(parent):
+        siblings = cmds.listRelatives(
+            parent,
+            children=True,
+            type="transform",
+            fullPath=True,
+        ) or []
+    else:
+        siblings = [
+            item for item in cmds.ls(assemblies=True, long=True) or []
+            if cmds.nodeType(item) == "transform"
+        ]
+    long_node = _long_name(node) or node
+    for index, sibling in enumerate(siblings):
+        if _same_node(sibling, long_node):
+            return index
+    return None
+
+
+def _restore_sibling_index(node, index):
+    if index is None:
+        return
+    try:
+        cmds.reorder(node, front=True)
+        if index > 0:
+            cmds.reorder(node, relative=int(index))
+    except Exception:
+        pass
+
+
+def _rename_transform(transform, name):
+    try:
+        return _long_name(cmds.rename(transform, name))
+    except Exception:
+        return _long_name(transform) or transform
+
+
+def _mesh_vertex_count(transform):
+    try:
+        return int(cmds.polyEvaluate(transform, vertex=True) or 0)
+    except Exception:
+        return 0
+
+
+def _long_name(node):
+    if not node or not cmds.objExists(node):
+        return None
+    matches = cmds.ls(node, long=True) or []
+    return matches[0] if matches else node
+
+
+def _short_node_name(node):
+    return (node or "").rsplit("|", 1)[-1]
+
+
+def _same_node(left, right):
+    left_long = _long_name(left)
+    right_long = _long_name(right)
+    return bool(left_long and right_long and left_long == right_long)
 
 
 def _clean_vertex_color_sets_on_shapes(shapes):
